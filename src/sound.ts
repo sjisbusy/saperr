@@ -5,7 +5,9 @@ function getAudioContext(): AudioContext | null {
 
   if (!audioCtx) {
     const AudioContextClass =
-      window.AudioContext || (window as any).webkitAudioContext;
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
     if (!AudioContextClass) return null;
     audioCtx = new AudioContextClass();
   }

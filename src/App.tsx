@@ -46,6 +46,14 @@ export default function App() {
 
   const prevGameOverRef = useRef(gameState.gameOver);
   const alertShownRef = useRef(false);
+  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAlertTimer = () => {
+    if (alertTimerRef.current !== null) {
+      clearTimeout(alertTimerRef.current);
+      alertTimerRef.current = null;
+    }
+  };
 
   const handleNameChange = (name: string) => {
     setPlayerName(name);
@@ -96,7 +104,9 @@ export default function App() {
         playExplosionSound();
         if (!alertShownRef.current) {
           alertShownRef.current = true;
-          setTimeout(() => {
+          clearAlertTimer();
+          alertTimerRef.current = setTimeout(() => {
+            alertTimerRef.current = null;
             playConfirmLossSound();
             alert('💣 ВЫ ПРОИГРАЛИ !💣');
           }, 300);
@@ -106,17 +116,23 @@ export default function App() {
         confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
         if (!alertShownRef.current) {
           alertShownRef.current = true;
-          setTimeout(() => alert('🎉 ВЫ ПОБЕДИЛИ !🎉'), 500);
+          clearAlertTimer();
+          alertTimerRef.current = setTimeout(() => {
+            alertTimerRef.current = null;
+            alert('🎉 ВЫ ПОБЕДИЛИ !🎉');
+          }, 500);
         }
       }
       prevGameOverRef.current = true;
     } else if (!gameState.gameOver) {
+      clearAlertTimer();
       prevGameOverRef.current = false;
       alertShownRef.current = false;
     }
   }, [gameState.gameOver, gameState.board]);
 
   const handleReset = () => {
+    clearAlertTimer();
     resetGame();
     playButtonSound();
   };

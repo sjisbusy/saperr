@@ -126,6 +126,10 @@ export function isValidGameState(state: unknown): state is GameState {
     return false;
   }
 
+  if (Object.getPrototypeOf(state) !== Object.prototype) {
+    return false;
+  }
+
   const s = state as Record<string, unknown>;
 
   if (s.firstClick === undefined || s.gameOver === undefined || !s.board) {
@@ -161,6 +165,9 @@ export function isValidGameState(state: unknown): state is GameState {
       const cell = row[c] as Record<string, unknown>;
 
       if (!cell || typeof cell !== 'object' || Array.isArray(cell)) {
+        return false;
+      }
+      if (Object.getPrototypeOf(cell) !== Object.prototype) {
         return false;
       }
       if (Object.keys(cell).length !== 4) {
@@ -208,11 +215,17 @@ export function isValidGameState(state: unknown): state is GameState {
   if (s.firstClick && minesCount !== MINE_COUNT) {
     return false;
   }
+  if (s.firstClick && openedCount === 0) {
+    return false;
+  }
   if (!s.firstClick && minesCount !== 0) {
     return false;
   }
 
   const isWin = checkWinModel(s.board as Board);
+  if (!s.gameOver && isWin) {
+    return false;
+  }
   if (s.gameOver && explodedMinesCount === 0 && !isWin) {
     return false;
   }

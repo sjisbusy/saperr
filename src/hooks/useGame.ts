@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { GameState } from '../types';
 import {
   createBoardModel,
@@ -18,79 +18,80 @@ export function useGame({ onCellOpened }: UseGameProps = {}) {
   const [gameState, setGameState] = useState<GameState>(() =>
     loadGameFromStorage(),
   );
+  const stateRef = useRef<GameState>(gameState);
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      saveGameToStorage(gameState);
-    }, 200);
-
-    return () => clearTimeout(timeoutId);
-  }, [gameState]);
+  const updateState = useCallback((nextState: GameState) => {
+    stateRef.current = nextState;
+    setGameState(nextState);
+    saveGameToStorage(nextState);
+  }, []);
 
   const handleCellClick = useCallback(
     (r: number, c: number) => {
-      setGameState((prev) => {
-        if (prev.gameOver) return prev;
+      const prev = stateRef.current;
+      if (prev.gameOver) return;
 
-        const cell = prev.board[r][c];
-        if (cell.isOpened || cell.isFlagged) return prev;
-
-        const newBoard = prev.board.map((row) =>
-          row.map((cell) => ({ ...cell })),
-        );
-        let newFirstClick = prev.firstClick;
-
-        if (!newFirstClick) {
-          newFirstClick = true;
-          generateMinesModel(newBoard, r, c);
-        }
-
-        openCellModel(newBoard, r, c);
-
-        const clickedCell = newBoard[r][c];
-        const isExploded = clickedCell.isMine;
-        const isWin = !isExploded && checkWinModel(newBoard);
-
-        if (!isExploded && !isWin && onCellOpened) {
-          onCellOpened({
-            neighborMines: clickedCell.neighborMines,
-            isMine: clickedCell.isMine,
-          });
-        }
-
-        return {
-          board: newBoard,
-          firstClick: newFirstClick,
-          gameOver: isExploded || isWin,
-        };
-      });
-    },
-    [onCellOpened],
-  );
-
-  const handleFlagClick = useCallback((r: number, c: number) => {
-    setGameState((prev) => {
-      if (prev.gameOver) return prev;
+      const cell = prev.board[r]?.[c];
+      if (!cell || cell.isOpened || cell.isFlagged) return;
 
       const newBoard = prev.board.map((row) =>
-        row.map((cell) => ({ ...cell })),
+        row.map((item) => ({ ...item })),
+      );
+      let newFirstClick = prev.firstClick;
+
+      if (!newFirstClick) {
+        newFirstClick = true;
+        generateMinesModel(newBoard, r, c);
+      }
+
+      openCellModel(newBoard, r, c);
+
+      const clickedCell = newBoard[r][c];
+      const isExploded = clickedCell.isMine;
+      const isWin = !isExploded && checkWinModel(newBoard);
+
+      const nextState: GameState = {
+        board: newBoard,
+        firstClick: newFirstClick,
+        gameOver: isExploded || isWin,
+      };
+
+      updateState(nextState);
+
+      if (!isExploded && !isWin && onCellOpened) {
+        onCellOpened({
+          neighborMines: clickedCell.neighborMines,
+          isMine: clickedCell.isMine,
+        });
+      }
+    },
+    [onCellOpened, updateState],
+  );
+
+  const handleFlagClick = useCallback(
+    (r: number, c: number) => {
+      const prev = stateRef.current;
+      if (prev.gameOver) return;
+
+      const newBoard = prev.board.map((row) =>
+        row.map((item) => ({ ...item })),
       );
       const changed = toggleFlagModel(newBoard, r, c);
 
       if (changed) {
-        return { ...prev, board: newBoard };
+        updateState({ ...prev, board: newBoard });
       }
-      return prev;
-    });
-  }, []);
+    },
+    [updateState],
+  );
 
   const resetGame = useCallback(() => {
-    setGameState({
+    updateState({
       board: createBoardModel(),
       firstClick: false,
       gameOver: false,
     });
-  }, []);
+  }, [updateState]);
 
   const flagsCount = countFlagsModel(gameState.board);
   const isWin = gameState.gameOver && checkWinModel(gameState.board);

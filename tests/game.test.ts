@@ -11,7 +11,7 @@ import {
 } from '../src/game-logic';
 
 test('тест 1: создание поля размером 9 на 9', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
 
   expect(testBoard.length).toBe(9);
   expect(testBoard[0].length).toBe(9);
@@ -20,7 +20,7 @@ test('тест 1: создание поля размером 9 на 9', function
 });
 
 test('тест 2: генерация мин в соответствии с константой MINE_COUNT', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
   generateMinesModel(testBoard, 0, 0);
 
   let minesCount = 0;
@@ -35,7 +35,7 @@ test('тест 2: генерация мин в соответствии с ко�
 });
 
 test('тест 3: проверка сейв-зоны (3х3) вокруг первого клика', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
   generateMinesModel(testBoard, 4, 4);
 
   for (let r = 3; r <= 5; r++) {
@@ -46,7 +46,7 @@ test('тест 3: проверка сейв-зоны (3х3) вокруг пер�
 });
 
 test('тест 4: подсчёт количества мин вокруг клетки', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
   testBoard[0][0].isMine = true;
   testBoard[0][1].isMine = true;
 
@@ -57,7 +57,7 @@ test('тест 4: подсчёт количества мин вокруг кле
 });
 
 test('тест 5: проверка условия победы', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
   testBoard[0][0].isMine = true;
 
   expect(checkWinModel(testBoard)).toBe(false);
@@ -74,8 +74,8 @@ test('тест 5: проверка условия победы', function () {
 });
 
 test('тест 6: проверка данных сохранения', function () {
-  let validBoard = createBoardModel();
-  let validState = {
+  const validBoard = createBoardModel();
+  const validState = {
     board: validBoard,
     firstClick: false,
     gameOver: false,
@@ -87,7 +87,7 @@ test('тест 6: проверка данных сохранения', function 
     isValidGameState({ board: [], firstClick: false, gameOver: false }),
   ).toBe(false);
 
-  let conflictBoard = createBoardModel();
+  const conflictBoard = createBoardModel();
   conflictBoard[0][0].isOpened = true;
   conflictBoard[0][0].isFlagged = true;
   expect(
@@ -108,7 +108,7 @@ test('тест 6: проверка данных сохранения', function 
 });
 
 test('тест 7: рекурсивное открытие пустых клеток', function () {
-  let testBoard = createBoardModel();
+  const testBoard = createBoardModel();
   testBoard[0][0].isMine = true;
   countNeighborMinesModel(testBoard);
 
