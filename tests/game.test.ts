@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { MINE_COUNT } from '../src/constants';
 import {
   createBoardModel,
   generateMinesModel,
@@ -10,33 +9,34 @@ import {
   toggleFlagModel,
 } from '../src/game-logic';
 
-test('тест 1: создание поля размером 9 на 9', function () {
-  const testBoard = createBoardModel();
+const TEST_WIDTH = 9;
+const TEST_HEIGHT = 9;
+const TEST_MINES = 10;
 
-  expect(testBoard.length).toBe(9);
-  expect(testBoard[0].length).toBe(9);
+test('тест 1: создание поля заданного размера', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  expect(testBoard.length).toBe(TEST_HEIGHT);
+  expect(testBoard[0].length).toBe(TEST_WIDTH);
   expect(testBoard[0][0].isMine).toBe(false);
   expect(testBoard[0][0].isOpened).toBe(false);
 });
 
-test('тест 2: генерация мин в соответствии с константой MINE_COUNT', function () {
-  const testBoard = createBoardModel();
-  generateMinesModel(testBoard, 0, 0);
+test('тест 2: генерация мин в соответствии с переданным количеством', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  generateMinesModel(testBoard, 0, 0, TEST_MINES);
 
   let minesCount = 0;
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      if (testBoard[r][c].isMine === true) {
-        minesCount++;
-      }
+  for (let r = 0; r < TEST_HEIGHT; r++) {
+    for (let c = 0; c < TEST_WIDTH; c++) {
+      if (testBoard[r][c].isMine === true) minesCount++;
     }
   }
-  expect(minesCount).toBe(MINE_COUNT);
+  expect(minesCount).toBe(TEST_MINES);
 });
 
-test('тест 3: проверка сейв-зоны (3х3) вокруг первого клика', function () {
-  const testBoard = createBoardModel();
-  generateMinesModel(testBoard, 4, 4);
+test('тест 3: проверка сейв-зоны (3х3) вокруг первого клика', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  generateMinesModel(testBoard, 4, 4, TEST_MINES);
 
   for (let r = 3; r <= 5; r++) {
     for (let c = 3; c <= 5; c++) {
@@ -45,8 +45,8 @@ test('тест 3: проверка сейв-зоны (3х3) вокруг пер�
   }
 });
 
-test('тест 4: подсчёт количества мин вокруг клетки', function () {
-  const testBoard = createBoardModel();
+test('тест 4: подсчёт количества мин вокруг клетки', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
   testBoard[0][0].isMine = true;
   testBoard[0][1].isMine = true;
 
@@ -56,59 +56,62 @@ test('тест 4: подсчёт количества мин вокруг кле
   expect(testBoard[5][5].neighborMines).toBe(0);
 });
 
-test('тест 5: проверка условия победы', function () {
-  const testBoard = createBoardModel();
+test('тест 5: проверка условия победы', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
   testBoard[0][0].isMine = true;
 
   expect(checkWinModel(testBoard)).toBe(false);
 
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      if (!testBoard[r][c].isMine) {
-        testBoard[r][c].isOpened = true;
-      }
+  for (let r = 0; r < TEST_HEIGHT; r++) {
+    for (let c = 0; c < TEST_WIDTH; c++) {
+      if (!testBoard[r][c].isMine) testBoard[r][c].isOpened = true;
     }
   }
-
   expect(checkWinModel(testBoard)).toBe(true);
 });
 
-test('тест 6: проверка данных сохранения', function () {
-  const validBoard = createBoardModel();
+test('тест 6: проверка данных сохранения (валидация)', () => {
+  const validBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
   const validState = {
     board: validBoard,
+    width: TEST_WIDTH,
+    height: TEST_HEIGHT,
+    mines: TEST_MINES,
     firstClick: false,
-    gameOver: false,
+    status: 'playing',
   };
-
   expect(isValidGameState(validState)).toBe(true);
-  expect(isValidGameState(null)).toBe(false);
-  expect(
-    isValidGameState({ board: [], firstClick: false, gameOver: false }),
-  ).toBe(false);
 
-  const conflictBoard = createBoardModel();
+  expect(isValidGameState(null)).toBe(false);
+  expect(isValidGameState({})).toBe(false);
+
+  const conflictBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
   conflictBoard[0][0].isOpened = true;
   conflictBoard[0][0].isFlagged = true;
   expect(
     isValidGameState({
+      ...validState,
       board: conflictBoard,
-      firstClick: false,
-      gameOver: false,
     }),
   ).toBe(false);
 
   expect(
     isValidGameState({
-      board: validBoard,
-      firstClick: false,
-      gameOver: true,
+      ...validState,
+      status: 'lost',
+    }),
+  ).toBe(false);
+
+  expect(
+    isValidGameState({
+      ...validState,
+      width: 10,
     }),
   ).toBe(false);
 });
 
-test('тест 7: рекурсивное открытие пустых клеток', function () {
-  const testBoard = createBoardModel();
+test('тест 7: рекурсивное открытие пустых клеток', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
   testBoard[0][0].isMine = true;
   countNeighborMinesModel(testBoard);
 
@@ -120,11 +123,41 @@ test('тест 7: рекурсивное открытие пустых клет�
 });
 
 test('тест 8: установка и снятие флага', () => {
-  const testBoard = createBoardModel();
-  expect(toggleFlagModel(testBoard, 0, 0)).toBe(true);
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  const maxFlags = TEST_MINES;
+
+  expect(toggleFlagModel(testBoard, 0, 0, maxFlags)).toBe(true);
   expect(testBoard[0][0].isFlagged).toBe(true);
+
   openCellModel(testBoard, 0, 0);
   expect(testBoard[0][0].isOpened).toBe(false);
-  expect(toggleFlagModel(testBoard, 0, 0)).toBe(true);
+
+  expect(toggleFlagModel(testBoard, 0, 0, maxFlags)).toBe(true);
   expect(testBoard[0][0].isFlagged).toBe(false);
+});
+
+test('тест 9: нельзя поставить кол-во флагов больше лимита', () => {
+  const testBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  const maxFlags = 2;
+
+  expect(toggleFlagModel(testBoard, 0, 0, maxFlags)).toBe(true);
+  expect(toggleFlagModel(testBoard, 0, 1, maxFlags)).toBe(true);
+
+  expect(toggleFlagModel(testBoard, 0, 2, maxFlags)).toBe(false);
+});
+
+test('тест 10: валидатор отсекает дробные числа и Inf', () => {
+  const validBoard = createBoardModel(TEST_WIDTH, TEST_HEIGHT);
+  const baseState = {
+    board: validBoard,
+    width: TEST_WIDTH,
+    height: TEST_HEIGHT,
+    mines: TEST_MINES,
+    firstClick: false,
+    status: 'playing',
+  };
+
+  expect(isValidGameState({ ...baseState, width: 9.5 })).toBe(false);
+  expect(isValidGameState({ ...baseState, height: Infinity })).toBe(false);
+  expect(isValidGameState({ ...baseState, mines: NaN })).toBe(false);
 });

@@ -1,8 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useGame } from './hooks/useGame';
-import { MINE_COUNT } from './constants';
 import { GameField } from './components/GameField';
 import { Controls } from './components/Controls';
+import { LevelSelector } from './components/LevelSelector';
+import { GameOverModal } from './components/GameOverModal';
+import { useQuery } from '@tanstack/react-query';
+import { SettingsProvider } from './context/SettingsContext';
+import { useSettings } from './context/useSettings';
+import { Level } from './types';
+import { fetchLevels } from './api';
 import confetti from 'canvas-confetti';
 import {
   playClickSound,
@@ -11,49 +17,71 @@ import {
   playWinSound,
   playButtonSound,
   playRevealAreaSound,
-  playConfirmLossSound,
   toggleMute,
   isMuted,
 } from './sound';
 
 export default function App() {
+  return (
+    <SettingsProvider>
+      <AppContent />
+    </SettingsProvider>
+  );
+}
+
+function AppContent() {
+  const { settings, updateSettings } = useSettings();
+
+  const [search, setSearch] = useState('');
+  const [selectedLevelId, setSelectedLevelId] = useState<string | null>(() => {
+    return localStorage.getItem('minesweeper_level') || null;
+  });
+  const [levelRemovedMessage, setLevelRemovedMessage] = useState<string | null>(
+    null,
+  );
+
+  const {
+    data: levels,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Level[]>({
+    queryKey: ['levels', search],
+    queryFn: ({ signal }) => fetchLevels(search, signal),
+    retry: false,
+  });
+
+  const [activeLevel, setActiveLevel] = useState<Level>({
+    id: 'default',
+    name: 'Новичок',
+    width: 9,
+    height: 9,
+    mines: 10,
+  });
+
+  useEffect(() => {
+    if (!levels) return;
+
+    const found = levels.find((l) => l.id === selectedLevelId);
+
+    if (found) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveLevel(found);
+    } else if (search === '' && levels.length > 0) {
+      const fallback = levels[0];
+      setActiveLevel(fallback);
+      setSelectedLevelId(fallback.id);
+      localStorage.setItem('minesweeper_level', fallback.id);
+      setLevelRemovedMessage(
+        `Выбранный уровень больше недоступен. Загружен «${fallback.name}».`,
+      );
+    }
+  }, [levels, selectedLevelId, search]);
+
   const [playerName, setPlayerName] = useState(
     () => localStorage.getItem('playerName') || '',
   );
   const [muted, setMuted] = useState(isMuted());
-
-  const handleCellOpened = (cell: {
-    neighborMines: number;
-    isMine: boolean;
-  }) => {
-    if (cell.neighborMines === 0) {
-      playRevealAreaSound();
-    } else {
-      playClickSound();
-    }
-  };
-
-  const {
-    gameState,
-    flagsCount,
-    isWin,
-    handleCellClick,
-    handleFlagClick,
-    resetGame,
-  } = useGame({
-    onCellOpened: handleCellOpened,
-  });
-
-  const prevGameOverRef = useRef(gameState.gameOver);
-  const alertShownRef = useRef(false);
-  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearAlertTimer = () => {
-    if (alertTimerRef.current !== null) {
-      clearTimeout(alertTimerRef.current);
-      alertTimerRef.current = null;
-    }
-  };
 
   const handleNameChange = (name: string) => {
     setPlayerName(name);
@@ -66,102 +94,171 @@ export default function App() {
     if (!newMuted) playButtonSound();
   };
 
-  const onCellClick = (r: number, c: number) => {
-    if (gameState.gameOver) return;
+  const handleCellOpened = useCallback(
+    (cell: { neighborMines: number; isMine: boolean }) => {
+      if (cell.neighborMines === 0) playRevealAreaSound();
+      else playClickSound();
+    },
+    [],
+  );
 
-    const cell = gameState.board[r][c];
-    if (cell.isOpened || cell.isFlagged) return;
-    handleCellClick(r, c);
-  };
-
-  const onFlagClick = (r: number, c: number) => {
-    if (gameState.gameOver) return;
-
-    const cell = gameState.board[r][c];
-    if (cell.isOpened) return;
-
-    if (cell.isFlagged) {
-      handleFlagClick(r, c);
-      playFlagSound();
-      return;
-    }
-
-    if (flagsCount >= MINE_COUNT) {
-      return;
-    }
-
-    handleFlagClick(r, c);
-    playFlagSound();
-  };
+  const { gameState, flagsCount, handleCellClick, handleFlagClick, resetGame } =
+    useGame({
+      onCellOpened: handleCellOpened,
+      width: activeLevel.width,
+      height: activeLevel.height,
+      mines: activeLevel.mines,
+    });
 
   useEffect(() => {
-    if (gameState.gameOver && !prevGameOverRef.current) {
-      const hitMine = gameState.board.some((row) =>
-        row.some((c) => c.isMine && c.isOpened),
-      );
+    if (isLoading || !levels || levels.length === 0) return;
+    if (activeLevel.id === 'default') return;
 
-      if (hitMine) {
-        playExplosionSound();
-        if (!alertShownRef.current) {
-          alertShownRef.current = true;
-          clearAlertTimer();
-          alertTimerRef.current = setTimeout(() => {
-            alertTimerRef.current = null;
-            playConfirmLossSound();
-            alert('💣 ВЫ ПРОИГРАЛИ !💣');
-          }, 300);
-        }
-      } else {
-        playWinSound();
-        confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-        if (!alertShownRef.current) {
-          alertShownRef.current = true;
-          clearAlertTimer();
-          alertTimerRef.current = setTimeout(() => {
-            alertTimerRef.current = null;
-            alert('🎉 ВЫ ПОБЕДИЛИ !🎉');
-          }, 500);
-        }
-      }
-      prevGameOverRef.current = true;
-    } else if (!gameState.gameOver) {
-      clearAlertTimer();
-      prevGameOverRef.current = false;
-      alertShownRef.current = false;
+    if (
+      gameState.width !== activeLevel.width ||
+      gameState.height !== activeLevel.height ||
+      gameState.mines !== activeLevel.mines
+    ) {
+      resetGame();
     }
-  }, [gameState.gameOver, gameState.board]);
+  }, [
+    isLoading,
+    levels,
+    activeLevel.id,
+    activeLevel.width,
+    activeLevel.height,
+    activeLevel.mines,
+    gameState.width,
+    gameState.height,
+    gameState.mines,
+    resetGame,
+  ]);
+
+  const [showModal, setShowModal] = useState(false);
+  const prevStatusRef = useRef(gameState.status);
+
+  useEffect(() => {
+    if (gameState.status === 'won' || gameState.status === 'lost') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShowModal(true);
+    }
+  }, [gameState.status]);
+
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = gameState.status;
+
+    if (prev === 'playing' && gameState.status === 'lost') {
+      playExplosionSound();
+    }
+    if (prev === 'playing' && gameState.status === 'won') {
+      playWinSound();
+      confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+    }
+    if (gameState.status === 'playing') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShowModal(false);
+    }
+  }, [gameState.status]);
 
   const handleReset = () => {
-    clearAlertTimer();
     resetGame();
     playButtonSound();
+    setShowModal(false);
   };
 
-  const hitMine = gameState.board.some((row) =>
-    row.some((c) => c.isMine && c.isOpened),
+  const handleSelectLevel = (id: string) => {
+    setSelectedLevelId(id);
+    localStorage.setItem('minesweeper_level', id);
+    setLevelRemovedMessage(null);
+  };
+
+  const onCellClick = useCallback(
+    (r: number, c: number) => {
+      if (gameState.status !== 'playing') return;
+      const cell = gameState.board[r][c];
+      if (cell.isOpened || cell.isFlagged) return;
+      handleCellClick(r, c);
+    },
+    [gameState.status, gameState.board, handleCellClick],
   );
-  let appClass = 'app-container';
-  if (gameState.gameOver) {
-    appClass += hitMine ? ' game-over-effect' : ' game-win-effect';
-  }
+
+  const onFlagClick = useCallback(
+    (r: number, c: number) => {
+      if (gameState.status !== 'playing') return;
+      const cell = gameState.board[r][c];
+      if (cell.isOpened) return;
+      if (flagsCount >= gameState.mines && !cell.isFlagged) return;
+      handleFlagClick(r, c);
+      playFlagSound();
+    },
+    [
+      gameState.status,
+      gameState.board,
+      flagsCount,
+      gameState.mines,
+      handleFlagClick,
+    ],
+  );
+
+  let appClass = `app-container theme-${settings.theme}`;
+  if (gameState.status === 'lost') appClass += ' game-over-effect';
+  if (gameState.status === 'won') appClass += ' game-win-effect';
 
   return (
     <div className={appClass}>
-      <Controls
-        playerName={playerName}
-        onNameChange={handleNameChange}
-        onReset={handleReset}
-        flagsCount={flagsCount}
-        isMuted={muted}
-        onToggleSound={handleToggleSound}
+      {levelRemovedMessage && (
+        <div className="level-removed-banner">
+          <span>{levelRemovedMessage}</span>
+          <button onClick={() => setLevelRemovedMessage(null)}>✕</button>
+        </div>
+      )}
+
+      <LevelSelector
+        levels={levels ?? []}
+        isLoading={isLoading}
+        isError={isError}
+        selectedLevelId={selectedLevelId}
+        search={search}
+        onSearchChange={setSearch}
+        onSelectLevel={handleSelectLevel}
+        onRetry={() => refetch()}
       />
-      <GameField
-        board={gameState.board}
-        gameOver={gameState.gameOver}
-        isWin={isWin}
-        onCellClick={onCellClick}
-        onFlagClick={onFlagClick}
-      />
+
+      {!isLoading && (
+        <>
+          <Controls
+            playerName={playerName}
+            onNameChange={handleNameChange}
+            onReset={handleReset}
+            flagsCount={flagsCount}
+            isMuted={muted}
+            onToggleSound={handleToggleSound}
+            maxMines={gameState.mines}
+            theme={settings.theme}
+            onToggleTheme={() =>
+              updateSettings({
+                theme: settings.theme === 'light' ? 'dark' : 'light',
+              })
+            }
+          />
+
+          <GameField
+            board={gameState.board}
+            status={gameState.status}
+            onCellClick={onCellClick}
+            onFlagClick={onFlagClick}
+          />
+        </>
+      )}
+
+      {showModal && (
+        <GameOverModal
+          status={gameState.status}
+          onRestart={handleReset}
+          onClose={() => setShowModal(false)}
+        />
+      )}
     </div>
   );
 }

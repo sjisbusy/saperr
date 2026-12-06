@@ -1,7 +1,7 @@
 import { GameState } from './types';
 import { createBoardModel, isValidGameState } from './game-logic';
 
-const SAVE_KEY = 'minesweeper_save';
+const SAVE_KEY = 'minesweeper_save_v2';
 
 export function saveGameToStorage(state: GameState): void {
   try {
@@ -24,9 +24,12 @@ export function loadGameFromStorage(): GameState {
     console.warn('Сохранение повреждено, начинаем новую игру', e);
     localStorage.removeItem(SAVE_KEY);
     return {
-      board: createBoardModel(),
+      board: createBoardModel(9, 9),
+      width: 9,
+      height: 9,
+      mines: 10,
       firstClick: false,
-      gameOver: false,
+      status: 'playing',
     };
   }
 }

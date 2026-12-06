@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useReducer, useCallback, useEffect, useRef } from 'react';
 import { GameState } from '../types';
 import {
   createBoardModel,
@@ -10,96 +10,203 @@ import {
 } from '../game-logic';
 import { saveGameToStorage, loadGameFromStorage } from '../storage';
 
-interface UseGameProps {
-  onCellOpened?: (cell: { neighborMines: number; isMine: boolean }) => void;
-}
+type Action =
+  | { type: 'OPEN_CELL'; r: number; c: number }
+  | { type: 'TOGGLE_FLAG'; r: number; c: number }
+  | { type: 'RESET'; width: number; height: number; mines: number };
 
-export function useGame({ onCellOpened }: UseGameProps = {}) {
-  const [gameState, setGameState] = useState<GameState>(() =>
-    loadGameFromStorage(),
-  );
-  const stateRef = useRef<GameState>(gameState);
+function gameReducer(state: GameState, action: Action): GameState {
+  switch (action.type) {
+    case 'OPEN_CELL': {
+      if (state.status !== 'playing') return state;
+      const cell = state.board[action.r]?.[action.c];
+      if (!cell || cell.isOpened || cell.isFlagged) return state;
 
-  const updateState = useCallback((nextState: GameState) => {
-    stateRef.current = nextState;
-    setGameState(nextState);
-    saveGameToStorage(nextState);
-  }, []);
-
-  const handleCellClick = useCallback(
-    (r: number, c: number) => {
-      const prev = stateRef.current;
-      if (prev.gameOver) return;
-
-      const cell = prev.board[r]?.[c];
-      if (!cell || cell.isOpened || cell.isFlagged) return;
-
-      const newBoard = prev.board.map((row) =>
+      const newBoard = state.board.map((row) =>
         row.map((item) => ({ ...item })),
       );
-      let newFirstClick = prev.firstClick;
+      let newFirstClick = state.firstClick;
 
       if (!newFirstClick) {
         newFirstClick = true;
-        generateMinesModel(newBoard, r, c);
+        generateMinesModel(newBoard, action.r, action.c, state.mines);
       }
 
-      openCellModel(newBoard, r, c);
+      openCellModel(newBoard, action.r, action.c);
 
-      const clickedCell = newBoard[r][c];
+      const clickedCell = newBoard[action.r][action.c];
       const isExploded = clickedCell.isMine;
       const isWin = !isExploded && checkWinModel(newBoard);
 
-      const nextState: GameState = {
+      let newStatus: GameState['status'] = 'playing';
+      if (isExploded) newStatus = 'lost';
+      else if (isWin) newStatus = 'won';
+
+      return {
+        ...state,
         board: newBoard,
         firstClick: newFirstClick,
-        gameOver: isExploded || isWin,
+        status: newStatus,
       };
+    }
+    case 'TOGGLE_FLAG': {
+      if (state.status !== 'playing') return state;
+      const newBoard = state.board.map((row) =>
+        row.map((item) => ({ ...item })),
+      );
+      const changed = toggleFlagModel(
+        newBoard,
+        action.r,
+        action.c,
+        state.mines,
+      );
+      if (changed) return { ...state, board: newBoard };
+      return state;
+    }
+    case 'RESET':
+      return {
+        board: createBoardModel(action.width, action.height),
+        width: action.width,
+        height: action.height,
+        mines: action.mines,
+        firstClick: false,
+        status: 'playing',
+      };
+    default:
+      return state;
+  }
+}
 
-      updateState(nextState);
+interface UseGameProps {
+  onCellOpened?: (cell: { neighborMines: number; isMine: boolean }) => void;
+  width: number;
+  height: number;
+  mines: number;
+}
 
-      if (!isExploded && !isWin && onCellOpened) {
+export function useGame({ onCellOpened, width, height, mines }: UseGameProps) {
+  const [gameState, dispatch] = useReducer(gameReducer, undefined, () => {
+    const loaded = loadGameFromStorage();
+    if (loaded && loaded.board) {
+      return loaded;
+    }
+    return {
+      board: createBoardModel(width, height),
+      width,
+      height,
+      mines,
+      firstClick: false,
+      status: 'playing' as const,
+    };
+  });
+
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    if (
+      gameState.width !== width ||
+      gameState.height !== height ||
+      gameState.mines !== mines
+    ) {
+      dispatch({ type: 'RESET', width, height, mines });
+    }
+  }, [
+    width,
+    height,
+    mines,
+    gameState.width,
+    gameState.height,
+    gameState.mines,
+  ]);
+
+  const lastClickRef = useRef<{ r: number; c: number } | null>(null);
+  const prevBoardRef = useRef(gameState.board);
+
+  useEffect(() => {
+    saveGameToStorage(gameState);
+
+    const handleSaveBeforeUnload = () => {
+      saveGameToStorage(gameState);
+    };
+
+    window.addEventListener('beforeunload', handleSaveBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleSaveBeforeUnload);
+    };
+  }, [gameState]);
+
+  useEffect(() => {
+    if (!onCellOpened || !lastClickRef.current) {
+      prevBoardRef.current = gameState.board;
+      return;
+    }
+
+    const prevBoard = prevBoardRef.current;
+    const currBoard = gameState.board;
+
+    let openedCount = 0;
+    let hasEmptyCell = false;
+
+    for (let r = 0; r < currBoard.length; r++) {
+      for (let c = 0; c < currBoard[r].length; c++) {
+        const prevCell = prevBoard[r]?.[c];
+        const currCell = currBoard[r]?.[c];
+
+        if (
+          prevCell &&
+          currCell &&
+          !prevCell.isOpened &&
+          currCell.isOpened &&
+          !currCell.isMine
+        ) {
+          openedCount++;
+          if (currCell.neighborMines === 0) {
+            hasEmptyCell = true;
+          }
+        }
+      }
+    }
+
+    if (openedCount > 0) {
+      if (openedCount > 1 || hasEmptyCell) {
+        onCellOpened({ neighborMines: 0, isMine: false });
+      } else {
+        const { r, c } = lastClickRef.current;
+        const clickedCell = currBoard[r][c];
         onCellOpened({
           neighborMines: clickedCell.neighborMines,
           isMine: clickedCell.isMine,
         });
       }
-    },
-    [onCellOpened, updateState],
-  );
+    }
 
-  const handleFlagClick = useCallback(
-    (r: number, c: number) => {
-      const prev = stateRef.current;
-      if (prev.gameOver) return;
+    lastClickRef.current = null;
+    prevBoardRef.current = gameState.board;
+  }, [gameState.board, onCellOpened]);
 
-      const newBoard = prev.board.map((row) =>
-        row.map((item) => ({ ...item })),
-      );
-      const changed = toggleFlagModel(newBoard, r, c);
+  const handleCellClick = useCallback((r: number, c: number) => {
+    lastClickRef.current = { r, c };
+    dispatch({ type: 'OPEN_CELL', r, c });
+  }, []);
 
-      if (changed) {
-        updateState({ ...prev, board: newBoard });
-      }
-    },
-    [updateState],
-  );
+  const handleFlagClick = useCallback((r: number, c: number) => {
+    dispatch({ type: 'TOGGLE_FLAG', r, c });
+  }, []);
 
   const resetGame = useCallback(() => {
-    updateState({
-      board: createBoardModel(),
-      firstClick: false,
-      gameOver: false,
-    });
-  }, [updateState]);
-
-  const flagsCount = countFlagsModel(gameState.board);
-  const isWin = gameState.gameOver && checkWinModel(gameState.board);
+    dispatch({ type: 'RESET', width, height, mines });
+  }, [width, height, mines]);
 
   return {
     gameState,
-    flagsCount,
-    isWin,
+    flagsCount: countFlagsModel(gameState.board),
+    isWin: gameState.status === 'won',
+    gameOver: gameState.status !== 'playing',
     handleCellClick,
     handleFlagClick,
     resetGame,

@@ -1,5 +1,3 @@
-import { MINE_COUNT } from '../constants';
-
 interface Props {
   playerName: string;
   onNameChange: (name: string) => void;
@@ -7,6 +5,9 @@ interface Props {
   flagsCount: number;
   isMuted: boolean;
   onToggleSound: () => void;
+  maxMines: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
 }
 
 export function Controls({
@@ -16,6 +17,9 @@ export function Controls({
   flagsCount,
   isMuted,
   onToggleSound,
+  maxMines,
+  theme,
+  onToggleTheme,
 }: Props) {
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.substring(0, 15);
@@ -43,7 +47,7 @@ export function Controls({
         Новая Игра
       </button>
       <div id="mines-counter">
-        Флаги: <span>{flagsCount}</span>/<span>{MINE_COUNT}</span>
+        Флаги: <span>{flagsCount}</span>/<span>{maxMines}</span>
       </div>
       <button
         id="sound-btn"
@@ -51,6 +55,9 @@ export function Controls({
         title="Включить/выключить звук"
       >
         {isMuted ? '🔇' : '🔊'}
+      </button>
+      <button id="theme-btn" onClick={onToggleTheme} title="Сменить тему">
+        {theme === 'light' ? '🌙' : '☀️'}
       </button>
     </div>
   );

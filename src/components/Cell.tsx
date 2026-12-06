@@ -1,19 +1,18 @@
 import { memo } from 'react';
-import { Cell as CellType } from '../types';
+import { Cell as CellType, GameStatus } from '../types';
 
 interface Props {
   cell: CellType;
-  gameOver: boolean;
-  isWin: boolean;
+  status: GameStatus;
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
+  size?: number;
 }
 
-function getCellContent(
-  cell: CellType,
-  gameOver: boolean,
-  isWin: boolean,
-): string {
+function getCellContent(cell: CellType, status: GameStatus): string {
+  const gameOver = status !== 'playing';
+  const isWin = status === 'won';
+
   if (cell.isOpened) {
     if (cell.isMine) return '💣';
     if (cell.neighborMines > 0) return String(cell.neighborMines);
@@ -25,11 +24,10 @@ function getCellContent(
   return '';
 }
 
-function getCellClass(
-  cell: CellType,
-  gameOver: boolean,
-  isWin: boolean,
-): string {
+function getCellClass(cell: CellType, status: GameStatus): string {
+  const gameOver = status !== 'playing';
+  const isWin = status === 'won';
+
   let className = 'klet';
 
   if (cell.isOpened) {
@@ -54,19 +52,20 @@ function getCellClass(
 
 function CellComponent({
   cell,
-  gameOver,
-  isWin,
+  status,
   onClick,
   onContextMenu,
+  size = 40,
 }: Props) {
   return (
     <div
-      className={getCellClass(cell, gameOver, isWin)}
+      className={getCellClass(cell, status)}
       onClick={onClick}
       onContextMenu={onContextMenu}
       data-mines={cell.neighborMines > 0 ? cell.neighborMines : undefined}
+      style={{ width: size, height: size, fontSize: size * 0.45 }}
     >
-      {getCellContent(cell, gameOver, isWin)}
+      {getCellContent(cell, status)}
     </div>
   );
 }
