@@ -1,0 +1,446 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+  transition: background-color 0.3s ease;
+  overflow: hidden;
+  padding-top: 20px; /* Отступ сверху для красоты */
+}
+
+.app-container.theme-dark:not(.game-over-effect):not(.game-win-effect) {
+  background: linear-gradient(135deg, #131a26 0%, #2c3e50 100%);
+  color: #ecf0f1;
+}
+
+.app-container.theme-light:not(.game-over-effect):not(.game-win-effect) {
+  background: linear-gradient(135deg, #cfdef3 0%, #a5b8d4 100%);
+  color: #2c3e50;
+}
+
+/* --- БАННЕР ПРЕДУПРЕЖДЕНИЯ --- */
+.level-removed-banner {
+  background-color: #e67e22;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  animation: slideDown 0.3s ease-out;
+}
+
+.level-removed-banner button {
+  background: transparent;
+  border: none;
+  color: white;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes slideDown {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* --- ВЕРХНЕЕ МЕНЮ --- */
+#menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  margin-bottom: 15px;
+}
+
+#player-name,
+#reset-btn,
+#mines-counter,
+#sound-btn,
+#theme-btn,
+.difficulty-btn {
+  height: 36px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  font-weight: bold;
+  user-select: none;
+  transition:
+    background-color 0.3s ease,
+    transform 0.2s ease,
+    color 0.3s ease;
+}
+
+#player-name,
+#reset-btn,
+#mines-counter,
+#sound-btn,
+#theme-btn,
+.difficulty-btn {
+  background-color: #34495e;
+  color: white;
+}
+
+#player-name {
+  padding: 0 10px;
+  font-size: 14px;
+  width: 130px;
+  outline: none;
+}
+
+/* ИСПРАВЛЕНИЕ ЦВЕТА ПЛЕЙСХОЛДЕРА */
+#player-name::placeholder {
+  color: #bdc3c7;
+}
+
+.theme-light #player-name::placeholder {
+  color: #7f8c8d;
+}
+
+#player-name:focus {
+  background-color: #415b76;
+  border: 1px solid #ecf0f1;
+}
+
+#reset-btn,
+.difficulty-btn {
+  padding: 0 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#reset-btn:hover,
+.difficulty-btn:hover {
+  transform: scale(1.05);
+}
+
+#mines-counter {
+  padding: 0 15px;
+  font-size: 16px;
+  min-width: 125px;
+  justify-content: flex-start;
+}
+
+#sound-btn,
+#theme-btn {
+  padding: 0 12px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#sound-btn:hover,
+#theme-btn:hover {
+  transform: scale(1.05);
+}
+
+#sound-btn:active,
+#theme-btn:active,
+#reset-btn:active,
+.difficulty-btn:active {
+  transform: scale(0.95);
+}
+
+/* --- СЕЛЕКТОР УРОВНЕЙ И ПОИСК --- */
+.level-selector-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+  width: 100%;
+}
+
+.level-search {
+  padding: 8px 12px;
+  border-radius: 5px;
+  border: 1px solid #95a5a6;
+  width: 250px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.level-search:focus {
+  border-color: #3498db;
+}
+
+.level-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.level-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.1);
+  transition: background-color 0.3s ease;
+  user-select: none;
+}
+
+.level-selector-label {
+  margin-right: 10px;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.theme-light .level-selector-label {
+  color: #2c3e50;
+}
+.theme-dark .level-selector-label {
+  color: #ecf0f1;
+}
+
+.theme-dark .difficulty-btn.active,
+.theme-dark .difficulty-btn.active:hover {
+  background-color: #2ecc71 !important;
+  color: white !important;
+}
+
+.theme-light .difficulty-btn.active,
+.theme-light .difficulty-btn.active:hover {
+  background-color: #2ecc71 !important;
+  color: white !important;
+}
+
+/* --- ИГРОВОЕ ПОЛЕ --- */
+#game-board {
+  display: grid;
+  gap: 2px;
+  background-color: #7f8c8d;
+  padding: 5px;
+  border-radius: 5px;
+  margin-top: 15px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.klet {
+  background-color: #bdc3c7;
+  border: 1px solid #95a5a6;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  user-select: none;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  box-shadow:
+    inset 1px 1px 3px rgba(255, 255, 255, 0.5),
+    inset -1px -1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.klet.opened {
+  background-color: #ecf0f1;
+  border: 1px solid #bdc3c7;
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.klet.mine {
+  background-color: #d32424 !important;
+}
+.klet.mine-revealed {
+  background-color: #531414;
+  color: white;
+  animation: revealMine 0.3s ease-out;
+}
+.klet.mine-flagged-correctly {
+  background-color: #22baa6 !important;
+  border-color: #19a08e !important;
+}
+.app-container.game-win-effect .klet.mine-flagged-correctly {
+  background-color: #27ae60 !important;
+  border-color: #1e8449 !important;
+}
+.klet.mine-flagged-wrongly {
+  background-color: #7f8c8d !important;
+  border-color: #95a5a6 !important;
+  opacity: 0.6;
+}
+
+.klet[data-mines='1'] {
+  color: #005a96;
+}
+.klet[data-mines='2'] {
+  color: #00b34b;
+}
+.klet[data-mines='3'] {
+  color: #bb1301;
+}
+.klet[data-mines='4'] {
+  color: #8c00c8;
+}
+.klet[data-mines='5'] {
+  color: #ae724a;
+}
+
+.theme-light .level-selector {
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.theme-light #menu button,
+.theme-light #menu input,
+.theme-light #menu div,
+.theme-light .difficulty-btn {
+  background-color: #8fa4b8;
+  color: #2c3e50;
+}
+
+.theme-light #menu button:hover,
+.theme-light .difficulty-btn:hover {
+  background-color: #7b92a8;
+}
+
+.theme-light .klet {
+  background-color: #dcdde1;
+  border: 1px solid #bdc3c7;
+  box-shadow:
+    inset 1px 1px 3px rgba(255, 255, 255, 0.8),
+    inset -1px -1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.theme-light .klet.opened {
+  background-color: #ffffff;
+  border: 1px solid #dcdde1;
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.theme-light .klet.mine {
+  background-color: #e74c3c !important;
+  color: white;
+}
+.theme-light .klet.mine-revealed {
+  background-color: #c0392b !important;
+  color: white;
+}
+.theme-light .klet.mine-flagged-correctly {
+  background-color: #16a085 !important;
+  color: white;
+}
+.theme-light .klet.mine-flagged-wrongly {
+  background-color: #bdc3c7 !important;
+  color: #7f8c8d;
+}
+
+.theme-light .klet[data-mines='1'] {
+  color: #2980b9;
+}
+.theme-light .klet[data-mines='2'] {
+  color: #27ae60;
+}
+.theme-light .klet[data-mines='3'] {
+  color: #c0392b;
+}
+.theme-light .klet[data-mines='4'] {
+  color: #8e44ad;
+}
+.theme-light .klet[data-mines='5'] {
+  color: #d35400;
+}
+
+/* --- АНИМАЦИИ ФОНА --- */
+.app-container.game-win-effect::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  animation: winPulse 1.5s ease-in-out infinite alternate !important;
+}
+
+.app-container.game-over-effect::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  animation: redFlash 0.66s infinite alternate !important;
+}
+
+.app-container.game-win-effect,
+.app-container.game-over-effect {
+  background-color: transparent !important;
+}
+
+@keyframes redFlash {
+  0% {
+    background-color: #4f0f0f;
+    box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.7);
+  }
+  50% {
+    background-color: #6b1414;
+    box-shadow: inset 0 0 200px rgba(255, 0, 0, 0.2);
+  }
+  100% {
+    background-color: #240b0b;
+    box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.9);
+  }
+}
+
+@keyframes winPulse {
+  0% {
+    background-color: #2ecc71;
+    box-shadow: inset 0 0 120px rgba(255, 255, 255, 0.15);
+  }
+  50% {
+    background-color: #2ecc71;
+    box-shadow: inset 0 0 200px rgba(255, 255, 255, 0.4);
+  }
+  100% {
+    background-color: #27ae60;
+    box-shadow: inset 0 0 150px rgba(255, 255, 255, 0.25);
+  }
+}
+
+@keyframes revealMine {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
