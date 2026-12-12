@@ -12,6 +12,7 @@
     "mock:remove": "cross-env MOCK_REMOVE=hard npm run dev:mock",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "preview:mock": "concurrently \"npm run mock-server\" \"npm run preview\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

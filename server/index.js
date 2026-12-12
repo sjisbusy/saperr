@@ -8,9 +8,12 @@ app.use(cors());
 app.use(express.json());
 
 const ALL_LEVELS = [
-  { id: 'easy', name: 'Новичок', width: 9, height: 9, mines: 10 },
-  { id: 'medium', name: 'Любитель', width: 12, height: 12, mines: 20 },
-  { id: 'hard', name: 'Профи', width: 16, height: 16, mines: 40 },
+  { id: 'tiny', name: 'Блиц (5x5)', width: 5, height: 5, mines: 3 },
+  { id: 'easy', name: 'Классический (9x9)', width: 9, height: 9, mines: 10 },
+  { id: 'medium', name: 'Средний (12x12)', width: 12, height: 12, mines: 20 },
+  { id: 'hard', name: 'Большой (16x16)', width: 16, height: 16, mines: 40 },
+  { id: 'wide', name: 'Растянутый (20x10)', width: 20, height: 10, mines: 30 },
+  { id: 'huge', name: 'Экстрим (25x25)', width: 25, height: 25, mines: 100 },
 ];
 
 const MOCK_DELAY = Number(process.env.MOCK_DELAY || 0);

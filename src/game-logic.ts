@@ -1,5 +1,5 @@
 import { Board, Cell, GameState } from './types';
-import { VALID_PRESETS } from './constants';
+import { isLevelPlayable } from './validation';
 
 export function createBoardModel(width: number, height: number): Board {
   const board: Board = [];
@@ -160,10 +160,7 @@ export function isValidGameState(state: unknown): state is GameState {
   const height = s.height as number;
   const minesLimit = s.mines as number;
 
-  const isPresetValid = VALID_PRESETS.some(
-    (p) => p.width === width && p.height === height && p.mines === minesLimit,
-  );
-  if (!isPresetValid) {
+  if (!isLevelPlayable(width, height, minesLimit)) {
     return false;
   }
 

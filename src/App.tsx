@@ -60,12 +60,19 @@ function AppContent() {
   });
 
   useEffect(() => {
-    if (!levels) return;
+    if (!levels || levels.length === 0) return;
+
+    if (!selectedLevelId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveLevel(levels[0]);
+      setSelectedLevelId(levels[0].id);
+      localStorage.setItem('minesweeper_level', levels[0].id);
+      return;
+    }
 
     const found = levels.find((l) => l.id === selectedLevelId);
 
     if (found) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveLevel(found);
     } else if (search === '' && levels.length > 0) {
       const fallback = levels[0];

@@ -9,7 +9,7 @@ test('главный сценарий: выбор уровня и открыти
   await page.goto('/');
 
   await expect(page.getByLabel('Поиск уровня')).toBeVisible();
-  await page.getByRole('button', { name: /Новичок/i }).click();
+  await page.getByRole('button', { name: /Классический/i }).click();
 
   const board = page.locator('#game-board');
   await expect(board).toBeVisible();

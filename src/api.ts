@@ -1,6 +1,28 @@
 import { Level } from './types';
+import { isLevelPlayable } from './validation';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+
+function isLevel(item: unknown): item is Level {
+  if (item === null || typeof item !== 'object') return false;
+
+  if (
+    'id' in item &&
+    typeof item.id === 'string' &&
+    'name' in item &&
+    typeof item.name === 'string' &&
+    'width' in item &&
+    typeof item.width === 'number' &&
+    'height' in item &&
+    typeof item.height === 'number' &&
+    'mines' in item &&
+    typeof item.mines === 'number'
+  ) {
+    return isLevelPlayable(item.width, item.height, item.mines);
+  }
+
+  return false;
+}
 
 export async function fetchLevels(
   search: string,
@@ -15,8 +37,12 @@ export async function fetchLevels(
   }
 
   const data = await res.json();
+
   if (!Array.isArray(data)) {
     throw new Error('Неожиданный формат ответа');
   }
-  return data as Level[];
+
+  const validLevels = data.filter(isLevel);
+
+  return validLevels;
 }
