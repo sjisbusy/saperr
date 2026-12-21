@@ -38,8 +38,21 @@ app.get('/api/levels', async (req, res) => {
   res.json(levels);
 });
 
-app.get('/api/levels/:id', (req, res) => {
+app.get('/api/levels/:id', async (req, res) => {
+  if (MOCK_DELAY > 0) {
+    await new Promise((r) => setTimeout(r, MOCK_DELAY));
+  }
+
+  if (MOCK_ERROR) {
+    return res.status(500).json({ error: 'Партнёр временно недоступен' });
+  }
+
   const { id } = req.params;
+
+  if (MOCK_REMOVE.includes(id)) {
+    return res.status(404).json({ error: 'Уровень не найден' });
+  }
+
   const level = ALL_LEVELS.find((l) => l.id === id);
   if (!level) {
     return res.status(404).json({ error: 'Уровень не найден' });

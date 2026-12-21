@@ -30,6 +30,11 @@ export function toggleMute(): boolean {
   return muted;
 }
 
+export function setMuted(muted: boolean): void {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.setItem('minesweeper_muted', String(muted));
+}
+
 function playTone(
   frequency: number,
   type: OscillatorType,

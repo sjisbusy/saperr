@@ -1,32 +1,33 @@
+import { RefObject } from 'react';
+import { Link } from 'react-router';
 import { Level } from '../types';
 
 interface Props {
   levels: Level[];
   isLoading: boolean;
   isError: boolean;
-  selectedLevelId: string | null;
   search: string;
   onSearchChange: (value: string) => void;
-  onSelectLevel: (levelId: string) => void;
   onRetry: () => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 export function LevelSelector({
   levels,
   isLoading,
   isError,
-  selectedLevelId,
   search,
   onSearchChange,
-  onSelectLevel,
   onRetry,
+  inputRef,
 }: Props) {
   return (
     <div className="level-selector-wrapper">
       <input
+        ref={inputRef}
         type="text"
         placeholder="Поиск уровня..."
-        value={search}
+        defaultValue={search}
         onChange={(e) => onSearchChange(e.target.value)}
         className="level-search"
         aria-label="Поиск уровня"
@@ -54,17 +55,13 @@ export function LevelSelector({
       {!isLoading && !isError && levels.length > 0 && (
         <div className="level-buttons">
           {levels.map((level) => (
-            <button
+            <Link
               key={level.id}
-              onClick={() => onSelectLevel(level.id)}
-              className={
-                selectedLevelId === level.id
-                  ? 'difficulty-btn active'
-                  : 'difficulty-btn'
-              }
+              to={`/game/${level.id}`}
+              className="difficulty-btn"
             >
               {level.name} ({level.mines} мин)
-            </button>
+            </Link>
           ))}
         </div>
       )}

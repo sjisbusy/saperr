@@ -3,11 +3,7 @@ interface Props {
   onNameChange: (name: string) => void;
   onReset: () => void;
   flagsCount: number;
-  isMuted: boolean;
-  onToggleSound: () => void;
   maxMines: number;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
 }
 
 export function Controls({
@@ -15,11 +11,7 @@ export function Controls({
   onNameChange,
   onReset,
   flagsCount,
-  isMuted,
-  onToggleSound,
   maxMines,
-  theme,
-  onToggleTheme,
 }: Props) {
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.substring(0, 15);
@@ -49,16 +41,6 @@ export function Controls({
       <div id="mines-counter">
         Флаги: <span>{flagsCount}</span>/<span>{maxMines}</span>
       </div>
-      <button
-        id="sound-btn"
-        onClick={onToggleSound}
-        title="Включить/выключить звук"
-      >
-        {isMuted ? '🔇' : '🔊'}
-      </button>
-      <button id="theme-btn" onClick={onToggleTheme} title="Сменить тему">
-        {theme === 'light' ? '🌙' : '☀️'}
-      </button>
     </div>
   );
 }

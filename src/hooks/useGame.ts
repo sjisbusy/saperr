@@ -78,17 +78,33 @@ function gameReducer(state: GameState, action: Action): GameState {
 }
 
 interface UseGameProps {
-  onCellOpened?: (cell: { neighborMines: number; isMine: boolean }) => void;
+  levelId: string;
   width: number;
   height: number;
   mines: number;
+  enabled?: boolean;
+  onCellOpened?: (cell: { neighborMines: number; isMine: boolean }) => void;
 }
 
-export function useGame({ onCellOpened, width, height, mines }: UseGameProps) {
+export function useGame({
+  levelId,
+  width,
+  height,
+  mines,
+  enabled = true,
+  onCellOpened,
+}: UseGameProps) {
   const [gameState, dispatch] = useReducer(gameReducer, undefined, () => {
-    const loaded = loadGameFromStorage();
-    if (loaded && loaded.board) {
-      return loaded;
+    if (enabled) {
+      const loaded = loadGameFromStorage(levelId);
+      if (
+        loaded &&
+        loaded.width === width &&
+        loaded.height === height &&
+        loaded.mines === mines
+      ) {
+        return loaded;
+      }
     }
     return {
       board: createBoardModel(width, height),
@@ -100,13 +116,7 @@ export function useGame({ onCellOpened, width, height, mines }: UseGameProps) {
     };
   });
 
-  const isFirstRender = useRef(true);
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
     if (
       gameState.width !== width ||
       gameState.height !== height ||
@@ -127,10 +137,11 @@ export function useGame({ onCellOpened, width, height, mines }: UseGameProps) {
   const prevBoardRef = useRef(gameState.board);
 
   useEffect(() => {
-    saveGameToStorage(gameState);
+    if (!enabled) return;
+    saveGameToStorage(levelId, gameState);
 
     const handleSaveBeforeUnload = () => {
-      saveGameToStorage(gameState);
+      saveGameToStorage(levelId, gameState);
     };
 
     window.addEventListener('beforeunload', handleSaveBeforeUnload);
@@ -138,7 +149,7 @@ export function useGame({ onCellOpened, width, height, mines }: UseGameProps) {
     return () => {
       window.removeEventListener('beforeunload', handleSaveBeforeUnload);
     };
-  }, [gameState]);
+  }, [gameState, levelId, enabled]);
 
   useEffect(() => {
     if (!onCellOpened || !lastClickRef.current) {

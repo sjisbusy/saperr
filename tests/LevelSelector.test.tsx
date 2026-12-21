@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi } from 'vitest';
 import { LevelSelector } from '../src/components/LevelSelector';
 import { Level } from '../src/types';
@@ -8,17 +9,19 @@ const mockLevels: Level[] = [
   { id: 'hard', name: 'Профи', width: 16, height: 16, mines: 40 },
 ];
 
+function renderSelector(ui: React.ReactElement) {
+  return render(<MemoryRouter>{ui}</MemoryRouter>);
+}
+
 describe('LevelSelector', () => {
   it('показывает состояние загрузки', () => {
-    render(
+    renderSelector(
       <LevelSelector
         levels={[]}
         isLoading={true}
         isError={false}
-        selectedLevelId={null}
         search=""
         onSearchChange={() => {}}
-        onSelectLevel={() => {}}
         onRetry={() => {}}
       />,
     );
@@ -27,15 +30,13 @@ describe('LevelSelector', () => {
 
   it('показывает состояние ошибки и кнопку Повторить', () => {
     const onRetryMock = vi.fn();
-    render(
+    renderSelector(
       <LevelSelector
         levels={[]}
         isLoading={false}
         isError={true}
-        selectedLevelId={null}
         search=""
         onSearchChange={() => {}}
-        onSelectLevel={() => {}}
         onRetry={onRetryMock}
       />,
     );
@@ -45,50 +46,42 @@ describe('LevelSelector', () => {
     ).toBeInTheDocument();
 
     const retryBtn = screen.getByRole('button', { name: /Повторить/i });
-    fireEvent.click(retryBtn);
+    retryBtn.click();
     expect(onRetryMock).toHaveBeenCalledTimes(1);
   });
 
   it('показывает состояние пусто', () => {
-    render(
+    renderSelector(
       <LevelSelector
         levels={[]}
         isLoading={false}
         isError={false}
-        selectedLevelId={null}
         search=""
         onSearchChange={() => {}}
-        onSelectLevel={() => {}}
         onRetry={() => {}}
       />,
     );
     expect(screen.getByText(/Ничего не найдено/i)).toBeInTheDocument();
   });
 
-  it('рендерит кнопки уровней и вызывает onSelectLevel при клике', () => {
-    const onSelectMock = vi.fn();
-    render(
+  it('рендерит ссылки уровней с корректным href', () => {
+    renderSelector(
       <LevelSelector
         levels={mockLevels}
         isLoading={false}
         isError={false}
-        selectedLevelId="easy"
         search=""
         onSearchChange={() => {}}
-        onSelectLevel={onSelectMock}
         onRetry={() => {}}
       />,
     );
 
-    const easyBtn = screen.getByRole('button', { name: /Новичок/i });
-    const hardBtn = screen.getByRole('button', { name: /Профи/i });
+    const easyLink = screen.getByRole('link', { name: /Новичок/i });
+    const hardLink = screen.getByRole('link', { name: /Профи/i });
 
-    expect(easyBtn).toBeInTheDocument();
-    expect(hardBtn).toBeInTheDocument();
-
-    expect(easyBtn).toHaveClass('active');
-
-    fireEvent.click(hardBtn);
-    expect(onSelectMock).toHaveBeenCalledWith('hard');
+    expect(easyLink).toBeInTheDocument();
+    expect(hardLink).toBeInTheDocument();
+    expect(easyLink).toHaveAttribute('href', '/game/easy');
+    expect(hardLink).toHaveAttribute('href', '/game/hard');
   });
 });
